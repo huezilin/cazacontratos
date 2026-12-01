@@ -232,6 +232,7 @@ td > .abus{display:block; max-width:100%;}
 #bT .bobj{display:block;}
 #bT td.num{font-weight:600; color:var(--ink); white-space:nowrap;}
 #bTabla{scroll-margin-top:calc(var(--cabezote, 0px) + 12px);}
+#bTablaInicio, #depFicha{scroll-margin-top:calc(var(--cabezote, 0px) + 12px);}
 #bPag:empty{display:none;}
 .bacciones{display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 2px;}
 .bacc{font-family:var(--sans); font-size:13px; font-weight:600; color:var(--accent); background:var(--surface); border:1px solid var(--accent); border-radius:2px; padding:8px 12px; min-height:40px; cursor:pointer;}
@@ -601,6 +602,7 @@ h2{font-size:clamp(22px,2.6vw,28px); font-weight:600; line-height:1.15; letter-s
     </div>
     <details class="bcomo"><summary>¿Cómo buscar?</summary><div id="bComo"></div></details>
     <div class="bmeta" id="bMeta" aria-live="polite"></div>
+    <div id="bTablaInicio" aria-hidden="true"></div>
     <div class="tscroll" id="bTabla" hidden><table id="bT">
       <thead><tr><th>Firma</th><th>Entidad</th><th>Contratista</th><th>Objeto</th><th class="num">Valor</th><th></th></tr></thead>
       <tbody></tbody></table></div>
@@ -1558,7 +1560,8 @@ function elegirDep(i, desdeBarra){
   chartDep();
   if(desdeBarra && S.depSel>=0){
     var f=document.getElementById('depFicha'), r=f.getBoundingClientRect();
-    if(r.top<70 || r.top>window.innerHeight-120) window.scrollTo({top:window.scrollY+r.top-90, behavior:'smooth'});
+    if(window.parent!==window) setTimeout(function(){ f.scrollIntoView({block:'start'}); }, 300);
+    else if(r.top<70 || r.top>window.innerHeight-120) window.scrollTo({top:window.scrollY+r.top-90, behavior:'smooth'});
   }
 }
 // población del departamento en los años elegidos; el año en curso pesa solo por los meses que ya pasaron
@@ -3475,7 +3478,8 @@ function pagina(m){
       else b.addEventListener('click', function(){
         PAGINA=destino; pagina(m);
         // al cambiar de página se vuelve al comienzo de la tabla si quedó arriba de la pantalla
-        var tab=$('bTabla'); if (tab.getBoundingClientRect().top < 0) tab.scrollIntoView({block:'start'});
+        var tab=$('bTabla'); if (window.parent !== window) setTimeout(function(){ $('bTablaInicio').scrollIntoView({block:'start'}); }, 300);
+        else if (tab.getBoundingClientRect().top < 0) tab.scrollIntoView({block:'start'});
       });
       pg.appendChild(b);
     };
@@ -3726,5 +3730,37 @@ function panelInterno(db){
   box.querySelector('.ui-recargar').addEventListener('click', cargar);
   box.addEventListener('toggle', function(){ if (box.open) cargar(); });
 }
+})();
+</script>
+<script>
+(function () {
+  if (window.parent === window) return;
+
+  var contenido = document.querySelector('.wrap');
+  if (!contenido) return;
+
+  var ultima = 0;
+  var destinos = [
+    'https://elespectador-preprod.go-vip.net',
+    'https://www.elespectador.com'
+  ];
+
+  // WordPress ya reserva el espacio del header. No se cambia --cabezote:
+  // los scroll-margin-top lo usan para que el header no tape los destinos.
+  document.body.style.paddingTop = '0px';
+
+  function enviarAltura() {
+    var margen = parseFloat(getComputedStyle(document.body).marginBottom) || 0;
+    var altura = Math.ceil(contenido.getBoundingClientRect().bottom + window.scrollY + margen);
+    if (altura === ultima) return;
+    ultima = altura;
+    destinos.forEach(function (destino) {
+      window.parent.postMessage({ type: 'cazacontratos:altura', altura: altura }, destino);
+    });
+  }
+
+  new ResizeObserver(enviarAltura).observe(contenido);
+  window.addEventListener('load', function () { ultima = 0; enviarAltura(); });
+  enviarAltura();
 })();
 </script>
