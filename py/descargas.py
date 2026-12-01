@@ -224,8 +224,10 @@ def secop1():
                 log(f'FALTA {f}')
     if falta:
         raise RuntimeError('SECOP1_FALLO: no se toca ningún dato vigente')
-    # control: la suma de los grupos debe dar el total del mes
+    # control: la suma de los grupos debe dar el total del mes. Si no cuadra, la descarga vino
+    # incompleta (una recarga a medias de datos.gov.co): no se copia nada a los datos vigentes.
     import csv as _csv
+    descuadres = []
     for ym in meses:
         tot = (T / 's1tot' / f'{ym}.csv').read_text(encoding='utf-8').strip().splitlines()[-1].replace('"', '').split(',')[0]
         with open(T / 's1agg' / f'ag_{ym}.csv', encoding='utf-8', newline='') as h:
@@ -233,6 +235,10 @@ def secop1():
         suma = sum(int(r[4]) for r in filas if len(r) > 4 and r[4])
         if str(suma) != tot:
             log(f'AVISO {ym}: grupos {suma} vs total {tot}')
+            descuadres.append(f'{ym} (grupos {suma} vs total {tot})')
+    if descuadres:
+        raise RuntimeError('SECOP1_FALLO: los grupos no cuadran con el total del mes en ' +
+                           ', '.join(descuadres) + ': no se toca ningún dato vigente')
     for c in ('s1tot', 's1agg', 'orden/ent'):
         (d / c).mkdir(parents=True, exist_ok=True)
     for f in (T / 's1tot').glob('*.csv'):

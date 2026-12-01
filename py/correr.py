@@ -12,13 +12,14 @@ Si cualquier paso falla, se detiene con error y no se publica nada: el sitio sig
 
 Uso:
   python py/correr.py                                  actualización completa (deja sitio/)
-  python py/correr.py --publicar-en /var/www/cazacontratos
+  python py/correr.py --publicar-en /srv/cazacontratos/sitio
   python py/correr.py --sin-buscador                   sin rehacer el buscador (más rápido, para probar)
   python py/correr.py --solo-tablero                   para editar: rehace el tablero sin descargar nada
 Salida: 0 si todo salió bien; 1 si falló un paso; 2 si los controles no dejaron publicar.
 """
 import argparse
 import datetime as dt
+import os
 import shutil
 import sys
 import threading
@@ -153,12 +154,19 @@ def main(sin_buscador=False, publicar_en=None):
     if publicar_en:
         if not publicar.instalar(publicar_en):
             return 2
+        aceptar_descargas()
     else:
         # sin servidor propio (GitHub Actions publica en otro paso): los mismos controles corren aquí y otra vez
         # en el flujo antes de publicar; si no pasan, la corrida termina con error y no se acepta nada
         if not publicar.verificar(d / 'sitio', d / 'anterior'):
             return 2
-    aceptar_descargas()
+        if os.environ.get('GITHUB_ACTIONS') != 'true':
+            # Corrida local sin --publicar-en: la versión de hoy pasa a ser la referencia de la próxima.
+            # En GitHub Actions NO se promueve nada: anterior/ es la línea base bajada del sitio publicado y el
+            # segundo gate del workflow debe comparar contra ella; si se sobrescribiera aquí, ese control
+            # compararía el sitio de hoy consigo mismo y nunca dispararía (además, la próxima corrida vuelve a
+            # bajar la línea base del sitio publicado).
+            aceptar_descargas()
     log(f'TODO_OK en {(time.time() - t0) / 60:.0f} min')
     return 0
 

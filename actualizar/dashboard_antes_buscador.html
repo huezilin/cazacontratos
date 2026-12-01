@@ -1155,7 +1155,7 @@ function chartDep(){
   svg.addEventListener('pointermove',function(ev){
     var tgt=ev.target; if(!tgt.dataset || tgt.dataset.k===undefined) return;
     var o=L[+tgt.dataset.k], rct=svg.getBoundingClientRect();
-    var h='<div class="tt">'+o.nom+(T>=0?' · '+D.tipos[T]:'')+'</div>';
+    var h='<div class="tt">'+esc(o.nom)+(T>=0?' · '+esc(D.tipos[T]):'')+'</div>';
     h+='<div class="tr"><span>Contratos</span><b>'+fmt(o.n)+'</b></div>';
     h+='<div class="tr"><span>Parte del país</span><b>'+pct(natN?o.n/natN:0)+'</b></div>';
     if(T>=0) h+='<div class="tr"><span>De todos los contratos del departamento</span><b>'+pct(o.sh)+'</b></div>';
@@ -1650,7 +1650,7 @@ function tablaMax(){
     var s3=el('span','enm'); s3.textContent=r[2]||'—'; s3.title=r[2]||''; td3.appendChild(s3); tr.appendChild(td3);
     var td4=el('td','num'); td4.textContent=fmtC(r[4]); tr.appendChild(td4);
     var td5=el('td');
-    if(r[6]){ var a=el('a'); a.href=r[6]; a.target='_blank'; a.rel='noopener noreferrer';
+    if(r[6] && /^https?:\/\//i.test(r[6])){ var a=el('a'); a.href=r[6]; a.target='_blank'; a.rel='noopener noreferrer';
       a.textContent='ver'; a.style.color=cv('--accent'); td5.appendChild(a); }
     else td5.textContent='—';
     tr.appendChild(td5);
@@ -1713,7 +1713,7 @@ function tablaErr(){
     var td5=el('td','num'); td5.textContent = r[5]>0 ? 'COP '+fmt(r[5]) : 'sin registro'; tr.appendChild(td5);
     var td6=el('td','num'); td6.textContent = r[5]>0 ? fmtFactor(parseFloat(r[4])/r[5]) : '—'; tr.appendChild(td6);
     var td7=el('td');
-    if(r[8]){ var a=el('a'); a.href=r[8]; a.target='_blank'; a.rel='noopener noreferrer';
+    if(r[8] && /^https?:\/\//i.test(r[8])){ var a=el('a'); a.href=r[8]; a.target='_blank'; a.rel='noopener noreferrer';
       a.textContent='ver'; a.style.color=cv('--accent'); td7.appendChild(a); }
     else td7.textContent='—';
     tr.appendChild(td7);
@@ -2164,7 +2164,7 @@ function barrasTop(boxId, legId, filas, etiqueta){
   svg.addEventListener('pointermove',function(ev){
     var tgt=ev.target; if(!tgt.dataset || tgt.dataset.k===undefined) return;
     var f=filas[+tgt.dataset.k], rct=svg.getBoundingClientRect();
-    var h='<div class="tt">'+f.nom+'</div>';
+    var h='<div class="tt">'+esc(f.nom)+'</div>';
     h+='<div class="tr"><span>Contratos</span><b>'+fmt(f.a+f.b)+'</b></div>';
     if(f.v!==undefined && hay2()) h+='<div class="tr"><span>Valor en SECOP II</span><b>'+fmtC(f.v)+'</b></div>';
     showTip(tip,box,(ev.clientX-rct.left),(ev.clientY-rct.top),h);

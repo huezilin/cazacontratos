@@ -135,7 +135,7 @@ def lineas(b):
 def leer_csv(f):
     """Lista de diccionarios (como Import-Csv). Acepta archivos con o sin BOM."""
     with open(f, encoding='utf-8-sig', newline='') as h:
-        return list(csv.DictReader(h))
+        return [{k: _celda_cruda(v) for k, v in x.items()} for x in csv.DictReader(h)]
 
 
 def leer_filas(f, recorta=False):
@@ -145,8 +145,28 @@ def leer_filas(f, recorta=False):
         r = csv.reader(h)
         cab = next(r, [])
         if recorta:
-            return [c.strip() for c in cab], [[c.strip() for c in x] for x in r]
-        return cab, [x for x in r]
+            return [c.strip() for c in cab], [[_celda_cruda(c).strip() for c in x] for x in r]
+        return cab, [[_celda_cruda(c) for c in x] for x in r]
+
+
+# ---- inyección de fórmulas en hojas de cálculo (CSV): un valor de terceros que empiece por
+# «=», «+», «@» o un «-» que no sea un número se ejecutaría como fórmula al abrir el archivo en
+# Excel/LibreOffice. Se neutraliza anteponiendo «'» al escribir y se revierte al leer, de modo que
+# el intercambio interno del pipeline no se corrompe. Los negativos numéricos quedan intactos.
+_FORMULA = ('=', '+', '@')
+_NUMERO = re.compile(r'^-?[0-9]+([.,][0-9]+)?$')
+
+
+def _neutra_celda(v):
+    s = str(v)
+    return "'" + s if s.startswith(_FORMULA) or (s.startswith('-') and not _NUMERO.match(s)) else s
+
+
+def _celda_cruda(v):
+    s = str(v)
+    if s.startswith("'") and len(s) > 1 and (s[1] in _FORMULA or (s[1] == '-' and not _NUMERO.match(s[1:]))):
+        return s[1:]
+    return s
 
 
 def escribir_csv_ps(f, campos, filas):
@@ -155,13 +175,13 @@ def escribir_csv_ps(f, campos, filas):
         w = csv.writer(h, quoting=csv.QUOTE_ALL, lineterminator='\r\n')
         w.writerow(campos)
         for x in filas:
-            w.writerow([x.get(c, '') if isinstance(x, dict) else x[i] for i, c in enumerate(campos)])
+            w.writerow([_neutra_celda(x.get(c, '') if isinstance(x, dict) else x[i]) for i, c in enumerate(campos)])
 
 
 def escribir_csv_curl(f, cab, filas):
     """Como lo entrega datos.gov.co: todo entre comillas, LF, UTF-8 sin BOM."""
     def q(v):
-        return '"' + str(v).replace('"', '""') + '"'
+        return '"' + _neutra_celda(v).replace('"', '""') + '"'
     with open(f, 'w', encoding='utf-8', newline='') as h:
         h.write(','.join(q(c) for c in cab) + '\n')
         for r in filas:

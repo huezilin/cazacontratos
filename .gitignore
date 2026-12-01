@@ -17,6 +17,7 @@
 /actualizar/resumen.*
 /actualizar/datos_hoy_*.json
 /actualizar/aceptado_*.json
+/actualizar/cache/
 /actualizar/datos_anterior.json
 /actualizar/contratos_dashboard_anterior.html
 /actualizar/aceptar_cambios.txt

@@ -69,21 +69,38 @@ jobs:
           python-version: '3.12'
 
       # Los controles fallan cerrados: sin la versión publicada no se publica. La única excepción automática es
-      # cuando GitHub no registra ninguna publicación exitosa del sitio (de verdad es la primera vez); si el sitio
-      # ya se publicó y hoy no responde, no se publica.
+      # cuando GitHub CONFIRMA que no registra ninguna publicación exitosa del sitio (de verdad es la primera vez);
+      # si la consulta a la API falla o devuelve vacío, no se sabe nada y NO se autoriza la excepción.
       - name: ¿Es la primera publicación?
         env:
           GH_TOKEN: ${{ github.token }}
           PRIMERA_A_MANO: ${{ inputs.primera_publicacion && 'true' || 'false' }}
         run: |
           if [ "$PRIMERA_A_MANO" = "true" ]; then echo "SECOP_PRIMERA=true" >> "$GITHUB_ENV"; echo "Primera publicación autorizada a mano"; exit 0; fi
+          set +e
+          urls=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=100" --jq '.[].statuses_url')
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ] || [ -z "$urls" ]; then
+            echo "::error::No se pudo comprobar si el sitio se publicó antes (la API de GitHub falló o devolvió vacío); no se autoriza la primera publicación. Si de verdad es la primera, correr el flujo a mano con el input primera_publicacion."
+            exit 1
+          fi
           publicado=no
-          for u in $(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=50" --jq '.[].statuses_url'); do
-            if gh api "$u" --jq '.[].state' | grep -qx success; then publicado=si; break; fi
-          done
+          while IFS= read -r u; do
+            [ -z "$u" ] && continue
+            set +e
+            estados=$(gh api "$u" --jq '.[].state')
+            rc=$?
+            set -e
+            if [ "$rc" -ne 0 ]; then
+              echo "::error::No se pudieron leer los estados del despliegue; no se autoriza la primera publicación."
+              exit 1
+            fi
+            if printf '%s\n' "$estados" | grep -qx success; then publicado=si; break; fi
+          done <<< "$urls"
           if [ "$publicado" = "no" ]; then
             echo "SECOP_PRIMERA=true" >> "$GITHUB_ENV"
-            echo "GitHub no registra ninguna publicación del sitio: se publica sin versión anterior con qué comparar."
+            echo "GitHub confirma que no registra ninguna publicación del sitio: se publica sin versión anterior con qué comparar."
           else
             echo "El sitio ya se publicó antes: los controles exigen compararse con la versión publicada."
           fi
@@ -133,7 +150,10 @@ jobs:
           exit 1
 
       - name: Controles antes de publicar
-        run: python py/publicar.py verificar
+        run: |
+          # conserva el registro del primer control (el de correr.py) antes de que el segundo lo sobrescriba
+          cp -a salida/verificacion.md salida/verificacion-corrida.md 2>/dev/null || true
+          python py/publicar.py verificar
 
       - name: Guardar el sitio
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -141,7 +161,10 @@ jobs:
           name: sitio
           path: sitio/
           include-hidden-files: true
-          retention-days: 3
+          # 1 día: el artefacto solo hace falta para pasarlo al job publicar de esta misma
+          # corrida. Con dos corridas al día y 3 días de retención se agotaba el cupo de
+          # almacenamiento de artefactos del plan gratuito (500 MB compartidos).
+          retention-days: 1
 
       - name: Guardar registros
         if: always()
@@ -226,12 +249,24 @@ jobs:
     permissions:
       issues: write
     steps:
-      - name: Cerrar los avisos de fallas (volvió a publicar)
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true
+        with:
+          name: registros
+          path: registros
+      - name: Cerrar los avisos de fallas (solo ante publicación limpia)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           CORRIDA: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          # Solo se cierra el seguimiento si la publicación fue limpia: si se publicó con «forzar»
+          # o sin comparación (primera publicación), la condición que originó el aviso puede persistir
+          # y el issue debe seguir abierto hasta una publicación contrastada.
+          if [ -f registros/salida/verificacion.md ] && grep -qE 'Alertas aceptadas a mano|Primera publicación autorizada' registros/salida/verificacion.md; then
+            echo "La corrida publicó con alertas aceptadas o sin comparación: los avisos abiertos NO se cierran solos."
+            exit 0
+          fi
           for n in $(gh issue list --label actualizacion --state open --json number --jq '.[].number'); do
-            gh issue close "$n" --comment "Se publicó de nuevo en esta corrida: $CORRIDA"
+            gh issue close "$n" --comment "Se publicó de nuevo en esta corrida, con los controles en verde: $CORRIDA"
           done

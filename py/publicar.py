@@ -251,8 +251,12 @@ def verificar(sitio=None, anterior=None):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as h:
             h.write(texto)
     if sitio.exists():
+        # 'comparado' distingue «se publicó contrastado con lo publicado» de «se publicó sin comparación»
+        # (primera publicación o línea base ausente), y 'forzado' refleja la configuración real de la corrida,
+        # no solo la presencia de alertas: una publicación hecha con SECOP_FORZAR debe quedar anotada como tal.
         escribir_texto(sitio / 'estado.json', a_json({'fecha': hoy, 'hora': f'{dt.datetime.now():%H:%M}', 'publicado': ok,
-                                                      'alertas': alertas, 'forzado': forzar and bool(alertas)}))
+                                                      'alertas': alertas, 'forzado': forzar,
+                                                      'comparado': bool(NUE and (anterior / 'datos.json').exists())}))
     for l in L:
         log(l)
     return ok

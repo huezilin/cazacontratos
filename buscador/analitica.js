@@ -28,6 +28,14 @@ function etiquetaDe(el){
     return limpio(lab ? lab.textContent : (el.getAttribute('aria-label') || el.id || 'campo'));
   }
   if (el.closest('.pager')) return 'Paginación';
+  // Nunca se envía un dato del SECOP: los nombres de contratistas y entidades que abren el buscador, y lo que
+  // está dentro de las tablas y fichas, se miden con una etiqueta fija (los nombres irían a Google si la página
+  // donde se incruste tiene analítica). Solo se conservan los textos fijos de la página.
+  if (el.classList && el.classList.contains('abus')) return 'Nombre que abre el buscador';
+  if (el.closest('tbody, #bT, .dficha, #depFicha')){
+    var t = limpio(el.textContent);
+    return /^(Ver en SECOP|Cerrar ficha)$/.test(t) ? t : 'Elemento de una tabla';
+  }
   return limpio(el.textContent) || el.id || el.tagName.toLowerCase();
 }
 

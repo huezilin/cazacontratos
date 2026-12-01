@@ -319,7 +319,8 @@ def excluidos_orden():
     campos = ['id_contrato', 'orden', 'tipo_de_contrato', 'valor_del_contrato', 'fecha_de_firma', 'departamento']
     out = []
     for i in range(0, len(ids), 40):
-        w = 'id_contrato in (' + ','.join(f"'{x}'" for x in ids[i:i + 40]) + ')'
+        # el valor viene del dataset de SECOP (id_contrato): se escapa la comilla simple como en la línea 55
+        w = 'id_contrato in (' + ','.join("'" + x.replace("'", "''") + "'" for x in ids[i:i + 40]) + ')'
         out += soql_json('jbjy-vk9h', {'select': ', '.join(campos), 'where': w, 'limit': '1000'}, intentos=4, espera=15, tiempo=300)
     escribir_csv_ps(d / 'excluidos_orden.csv', campos, [{k: str(x.get(k, '')) for k in campos} for x in out])
     con = len({x['id_contrato'] for x in out})

@@ -8,4 +8,4 @@
 # nunca escrito en esta línea: el crontab lo pueden leer otros procesos y queda en los respaldos.
 #
 # Para el usuario «cazacontratos» (sudo crontab -u cazacontratos -e):
-0 8 * * * cd /opt/cazacontratos && set -a && . /etc/cazacontratos/secretos.env && set +a && TZ=America/Bogota /usr/bin/python3 py/correr.py --publicar-en /srv/cazacontratos/sitio >> actualizar/logs/cron.log 2>&1
+0 8 * * * cd /opt/cazacontratos && mkdir -p actualizar/logs && set -a && . /etc/cazacontratos/secretos.env && set +a && TZ=America/Bogota /usr/bin/python3 py/correr.py --publicar-en /srv/cazacontratos/sitio >> actualizar/logs/cron.log 2>&1
