@@ -82,7 +82,11 @@ def s1_reemplazar():
         e = sum(int(r[4]) for r in f4 if str(r[3]).startswith(y))
         g = sum(int(r[2]) for r in f5 if str(r[1]).startswith(y))
         log(f'{y}  {a:>9,} {b:>9,} {c:>9,} {e:>9,} {g:>9,}')
-        if len({a, b, c, g}) > 1:
+        # Los años del Integrado (antes de 2024) vienen del respaldo congelado y allí las tablas anuales
+        # (anio_tipo, depto) cuentan cada contrato una vez al año, así que dan un poco menos que la suma de los
+        # meses (2016: 1.050.329 por meses y 1.048.367 por año). Ese par se compara por separado; desde 2024,
+        # que se arma con las descargas de hoy, los cuatro deben dar lo mismo.
+        if (a != b or c != g) if y < CORTE[:4] else len({a, b, c, g}) > 1:
             descuadres.append(f'{y} (mes {a:,} / mes_tipo {b:,} / anio_tipo {c:,} / depto {g:,})')
     if descuadres:
         raise RuntimeError('SECOP1_FALLO: los desgloses no cuadran con el total mensual en ' +
