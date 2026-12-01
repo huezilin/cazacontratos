@@ -785,7 +785,7 @@ h2{font-size:clamp(22px,2.6vw,28px); font-weight:600; line-height:1.15; letter-s
     <li><strong>Qué queda por fuera.</strong> 426.055 registros de SECOP II sin fecha de firma, casi todos borradores, cancelados o en aprobación: procesos que nunca se convirtieron en contratos.</li>
     <li><strong>El mes en curso está incompleto.</strong> <span id="mesCurso"></span> todavía recibe registros y no debe compararse con meses cerrados.</li>
     <li><strong>Octubre de 2026 se sumó aparte.</strong> A mediados de octubre de 2026, la base de contratos de SECOP II en datos abiertos dejó de mostrar unos 130.000 contratos firmados entre diciembre de 2023 y 2026, que siguen en la plataforma y en el SECOP Integrado. Para no perderlos, las cifras hasta el 30 de septiembre de 2026 son las que se descargaron ese día, y a ellas se sumaron los contratos firmados desde el 1 de octubre. En las series mes a mes se agregaron los meses nuevos tal como aparecen hoy. En las tablas por entidad, contratista y departamento, lo nuevo se calculó como la diferencia entre dos descargas hechas el mismo día, una con corte al 30 de septiembre y otra hasta la fecha de actualización, y esa diferencia se sumó a las cifras aprobadas. El buscador recupera del SECOP Integrado los contratos de COP 50 millones o más que faltan en la base de SECOP II y los marca.</li>
-    <li><strong>Qué contratos tiene el buscador.</strong> Las gráficas y las tablas cuentan todos los contratos. El buscador trae cargados solo los de SECOP II de COP 50 millones o más, que suman cerca de nueve de cada diez pesos de SECOP II: cargarlos todos haría la página demasiado pesada. Los de SECOP II de menor valor y los de SECOP I (del SECOP Integrado hasta 2023 y de la base oficial de SECOP I desde 2024, como en el resto del tablero) se consultan en línea en datos.gov.co al buscar. Los valores de SECOP I no se cotejaron con sus procesos, así que en el buscador se muestran marcados y no se suman al total.</li>
+    <li><strong>Qué contratos tiene el buscador.</strong> Las gráficas y las tablas cuentan todos los contratos. El buscador trae cargados solo los de SECOP II de COP 50 millones o más, que suman cerca de nueve de cada diez pesos de SECOP II: cargarlos todos haría la página demasiado pesada. Los de SECOP II de menor valor y los de SECOP I (del SECOP Integrado hasta 2023 y de la base oficial de SECOP I desde 2024, como en el resto del tablero) se consultan en línea en datos.gov.co al buscar. Los valores de SECOP I se muestran y se suman tal como los publica datos.gov.co, cada contrato una vez.</li>
     <li><strong>Las cifras cambian hacia atrás.</strong> Las entidades corrigen y borran registros de meses ya cerrados, así que los totales pueden moverse un poco de un día a otro.</li>
   </ul>
 
@@ -2925,7 +2925,7 @@ new MutationObserver(draw).observe(document.documentElement,{attributes:true,att
 //   2 cifra descartada por error, 3 cifra por revisar, 4 consultado en línea en datos.gov.co.
 // Los contratos de menos de COP 50 millones no caben en los archivos, y SECOP I tampoco está en ellos: se consultan
 // en línea a datos.gov.co cuando la página lo permite (en el sitio propio sí; dentro de Claude no) y, si no, se ofrece
-// el enlace de descarga. marca 5: SECOP I consultado en línea (valor sin cotejar; no se suma al total).
+// el enlace de descarga. marca 5: SECOP I consultado en línea (se cuenta y se suma con los demás, sin marca).
 var $ = function(id){ return document.getElementById(id); };
 var INDICE = null, META = null, CARGA = {}, OBJ = {}, RES = [], PAGINA = 0, PAG = 10, ULTIMA = '';
 var ENTN = [], PROVN = [], PDOC = [], ENIT = [];
@@ -3182,8 +3182,8 @@ function enLinea(f, y0, m0, y1, m1, ord, vmin, sort){
   });
 }
 // ---------- SECOP I en línea: el SECOP Integrado hasta 2023 y la base oficial de SECOP I desde 2024, como en el tablero ----------
-// De cualquier valor y solo cuando hay algo escrito. Los valores de SECOP I no se cotejaron con sus procesos:
-// se muestran marcados y no se suman al total.
+// De cualquier valor y solo cuando hay algo escrito. Se cuentan y se suman con los demás contratos, sin marca aparte
+// (cada contrato una vez, con el valor de su primera fila).
 var S1 = [
   {api:'https://www.datos.gov.co/resource/rpmr-utcd', hasta:20231231, base:"origen='SECOPI'", id:'numero_del_contrato', num:'numero_del_contrato',
    ent:'nombre_de_la_entidad', nit:'nit_de_la_entidad', prov:'nom_raz_social_contratista', doc:'documento_proveedor',
@@ -3368,19 +3368,20 @@ function buscar(){
         if (enl) res = res.concat(enl.filas);
         if (s1) res = res.concat(s1.filas);
         RES = ordena(res); $('bTabla').hidden = !res.length;
-        var total = nLoc + (enl ? enl.n : 0), sumaT = suma + (enl ? enl.v : 0);
+        var total = nLoc + (enl ? enl.n : 0) + n1, sumaT = suma + (enl ? enl.v : 0);
+        // SECOP I: el valor se suma de las filas traídas (cada contrato una vez); si no llegaron todas, es un mínimo
+        if (s1) s1.filas.forEach(function(y){ sumaT += y[3]; });
+        var sumaMin = !!(s1 && (s1.parcial || s1.mas));
         var mt=$('bMeta'); mt.innerHTML='';
         var d = describir(f); if (d) mt.appendChild(el('span', 'bint', 'Buscando: ' + d));
-        if (!total && !n1 && al.todos && (f.d || f.n) && !f.libre && !f.e && !f.k && !f.o && !f.c){
+        if (!total && al.todos && (f.d || f.n) && !f.libre && !f.e && !f.k && !f.o && !f.c){
           mt.appendChild(document.createTextNode('Este documento no aparece en ningún contrato ' + (enl === null ? 'de COP 50 millones o más ' : '') + 'del SECOP II' + (s1 ? ' ni del SECOP I' : '') + ' firmado ' + periodo(y0, m0, y1, m1, m) + (ord !== '' ? ' con entidades de nivel ' + m.ord[+ord].toLowerCase() : '') + '.'));
-        } else if (!total && n1){
-          mt.appendChild(document.createTextNode('Ningún contrato de SECOP II' + (vmin > 0 ? ' de ' + fmtV(vmin) + ' o más' : '') + ' coincide ' + periodo(y0, m0, y1, m1, m) + '.'));
         } else if (!total){
           mt.appendChild(document.createTextNode('No hay contratos' + (vmin > 0 ? ' de ' + fmtV(vmin) + ' o más' : '') + ' que coincidan' + (q && !d ? ' con «'+q+'»' : '') + ' ' + periodo(y0, m0, y1, m1, m) + '.'));
         } else {
           if (amplia) mt.appendChild(el('span', 'bint', 'Ningún contrato tiene todas las palabras. Estos tienen la mayoría; primero los que más tienen.'));
           mt.appendChild(el('strong', null, fmtN(total)));
-          mt.appendChild(document.createTextNode(' contrato' + (total===1?'':'s') + ' por '));
+          mt.appendChild(document.createTextNode(' contrato' + (total===1?'':'s') + ' por ' + (sumaMin ? 'más de ' : '')));
           mt.appendChild(el('strong', null, fmtV(sumaT)));
           mt.appendChild(document.createTextNode(' ' + periodo(y0, m0, y1, m1, m) + (err ? ' (sin contar '+err+' con cifras descartadas por error)' : '') + '.'));
           if (al.todos && vSel > 0) mt.appendChild(el('span', 'bint', 'Como buscas una persona, una empresa o un número de documento, salen sus contratos de cualquier valor, sin importar el «Valor mínimo».'));
@@ -3394,13 +3395,10 @@ function buscar(){
         }
         if (hayCriterio){
           var nota1 = s1 === null ? 'Aquí no se pueden consultar los contratos de SECOP I. Descárgalos de datos.gov.co con el enlace de abajo.'
-            : !n1 ? 'Ninguno de SECOP I coincide.'
-            : fmtN(n1) + (n1 === 1 ? ' contrato es de SECOP I y viene' : ' contratos son de SECOP I y vienen') + ' de una consulta en línea a datos.gov.co. Sus valores no se cotejaron con los procesos, así que no se suman al total'
-              + (s1.parcial ? '; se revisaron los primeros ' + fmtN(MAX_LINEA) + ' de cada base y puede haber más: precisa la búsqueda o usa el enlace de descarga.'
-                 : s1.mas ? '; en la tabla están los ' + fmtN(s1.filas.length) + ' ' + (sort==='f' ? 'más recientes' : 'de mayor valor') + '.' : '.');
-          mt.appendChild(el('span', 'bint', nota1));
+            : (n1 && (s1.parcial || s1.mas)) ? 'Hay más contratos de los que caben en la tabla: precisa la búsqueda o usa los enlaces de descarga.' : '';
+          if (nota1) mt.appendChild(el('span', 'bint', nota1));
         }
-        if (!total && !n1) salidas(m, f, vmin, al, y0, m0, y1, m1);
+        if (!total) salidas(m, f, vmin, al, y0, m0, y1, m1);
         pagina(m);
         // medición de uso: solo el tipo de búsqueda y los filtros, nunca el texto escrito
         if (window.medirBusqueda) window.medirBusqueda(q, {resultados:total, periodo:y0+'-'+y1, orden:ord===''?'Todos':m.ord[+ord], valor_minimo:vmin,
@@ -3461,7 +3459,6 @@ function pagina(m){
     if (r[8]===1) to.appendChild(el('span','bflag','Recuperado del SECOP Integrado'));
     if (r[8]===2) to.appendChild(el('span','bflag','Cifra descartada por error de registro'));
     if (r[8]===3) to.appendChild(el('span','bflag','Cifra por revisar'));
-    if (r[8]===5) to.appendChild(el('span','bflag','SECOP I · valor sin cotejar, no suma al total'));
     tr.appendChild(to);
     tr.appendChild(el('td','num','COP '+fmtN(r[3])));
     var tl=el('td','bl'), a=el('a',null,'Ver en SECOP'); a.href=enlace(r[7]); a.target='_blank'; a.rel='noopener';
@@ -3537,8 +3534,7 @@ indice().then(function(m){
    ['Una frase exacta', ', entre comillas: «"aseo y cafetería"».'],
    ['Sin una palabra', ', con un guion antes: «vigilancia -privada».'],
    ['En un solo campo', ': empieza con «entidad», «contratista» u «objeto», o usa los botones de abajo.'],
-   ['Contratos de menor valor', ': en un tema, elige «COP 50 millones» o «Cualquier valor» en «Valor mínimo». Los de menos de COP 50 millones se consultan directamente en datos.gov.co; si la página no puede hacerlo, aparece un enlace para descargarlos. Al buscar la cédula, el NIT o el nombre de un contratista ya salen todos.'],
-   ['SECOP I', ': la plataforma anterior, que algunas entidades todavía usan. Sus contratos, de cualquier valor, se consultan en línea en datos.gov.co al escribir qué buscar. Sus valores no se cotejaron con los procesos: se muestran marcados y no se suman al total.']
+   ['Contratos de menor valor', ': en un tema, elige «COP 50 millones» o «Cualquier valor» en «Valor mínimo». Los de menos de COP 50 millones se consultan directamente en datos.gov.co; si la página no puede hacerlo, aparece un enlace para descargarlos. Al buscar la cédula, el NIT o el nombre de un contratista ya salen todos.']
   ].forEach(function(x){ var li=el('li'); li.appendChild(el('strong', null, x[0])); li.appendChild(document.createTextNode(x[1])); ul.appendChild(li); });
   $('bComo').appendChild(ul);  // estado inicial: solo el buscador; los contratos aparecen al buscar
 }).catch(function(){ $('bMeta').textContent = 'No se pudo cargar el buscador. Recarga la página.'; });
